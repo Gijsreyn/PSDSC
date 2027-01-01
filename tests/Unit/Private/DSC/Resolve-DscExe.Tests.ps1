@@ -26,46 +26,91 @@ AfterAll {
 }
 
 Describe 'Resolve-DscExe' -Tag Private, Unit {
-    Context 'Resolve path to dsc' {
-        BeforeAll {
-            Mock -CommandName 'Resolve-DscExe' -MockWith { Join-Path -Path $env:LOCALAPPDATA -ChildPath 'dsc\dsc.exe' }
+    BeforeAll {
+        # No path exists and dsc isn't in the PATH, unless a test says otherwise
+        Mock -CommandName 'Test-Path' -MockWith { $false }
+        Mock -CommandName 'Get-Command' -MockWith { }
+    }
+
+    BeforeEach {
+        InModuleScope -ScriptBlock { $script:dscExePath = $null }
+    }
+
+    AfterAll {
+        InModuleScope -ScriptBlock { $script:dscExePath = $null }
+    }
+
+    Context 'When $script:dscExePath is set' {
+        BeforeEach {
+            InModuleScope -ScriptBlock { $script:dscExePath = 'custom-dsc' }
         }
-        It 'Should return the path of dsc' {
+
+        It 'Should return the custom path before any other path' {
+            Mock -CommandName 'Test-Path' -MockWith { $true }
+
             InModuleScope -ScriptBlock {
-                $result = Resolve-DscExe
-                $result | Should -Be "$env:LOCALAPPDATA\dsc\dsc.exe"
+                Resolve-DscExe | Should -Be 'custom-dsc'
+            }
+        }
+
+        It 'Should search further when the custom path does not exist' {
+            Mock -CommandName 'Get-Command' -MockWith { [PSCustomObject]@{ Source = 'path-dsc' } }
+
+            InModuleScope -ScriptBlock {
+                Resolve-DscExe | Should -Be 'path-dsc'
             }
         }
     }
 
-    Context 'Resolve path to dsc when dsc.exe does not exist' {
-        BeforeAll {
-            Mock -CommandName 'Resolve-DscExe' -MockWith { return $null }
+    Context 'When DSC is in a common installation path' {
+        It 'Should prefer Program Files on Windows' -Skip:(-not $IsWindows) {
+            Mock -CommandName 'Test-Path' -MockWith { $true }
+
+            InModuleScope -ScriptBlock {
+                Resolve-DscExe | Should -Be "$env:ProgramFiles\dsc\dsc.exe"
+            }
         }
 
-        It 'Should return null' {
+        It 'Should find the installation of the user on Windows' -Skip:(-not $IsWindows) {
+            Mock -CommandName 'Test-Path' -MockWith { $true } -ParameterFilter { $Path -eq "$env:LOCALAPPDATA\dsc\dsc.exe" }
+
             InModuleScope -ScriptBlock {
-                $result = Resolve-DscExe
-                $result | Should -BeNullOrEmpty
+                Resolve-DscExe | Should -Be "$env:LOCALAPPDATA\dsc\dsc.exe"
+            }
+        }
+
+        It 'Should use the default path on Linux' -Skip:(-not $IsLinux) {
+            Mock -CommandName 'Test-Path' -MockWith { $true }
+
+            InModuleScope -ScriptBlock {
+                Resolve-DscExe | Should -Be '/opt/microsoft/dsc/dsc'
+            }
+        }
+
+        It 'Should use the default path on macOS' -Skip:(-not $IsMacOS) {
+            Mock -CommandName 'Test-Path' -MockWith { $true }
+
+            InModuleScope -ScriptBlock {
+                Resolve-DscExe | Should -Be '/usr/local/microsoft/dsc/dsc'
             }
         }
     }
 
-    Context 'Resolve path to dsc when $script:dscExePath is set' {
-        BeforeAll {
-            $script:dscExePath = 'C:\CustomPath\dsc.exe'
-            Mock -CommandName 'Resolve-DscExe' -MockWith { $script:dscExePath }
-        }
+    Context 'When DSC is only in the PATH' {
+        It 'Should return the path of the command' {
+            Mock -CommandName 'Get-Command' -MockWith { [PSCustomObject]@{ Source = 'path-dsc' } }
 
-        It 'Should return the custom path of dsc' {
             InModuleScope -ScriptBlock {
-                $result = Resolve-DscExe
-                $result | Should -Be 'C:\CustomPath\dsc.exe'
+                Resolve-DscExe | Should -Be 'path-dsc'
             }
         }
+    }
 
-        AfterAll {
-            Remove-Variable -Name 'dscExePath' -Scope Script
+    Context 'When DSC is not installed' {
+        It 'Should throw' {
+            InModuleScope -ScriptBlock {
+                { Resolve-DscExe } | Should -Throw "Could not locate 'dsc.exe'*"
+            }
         }
     }
 }

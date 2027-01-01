@@ -25,17 +25,69 @@ AfterAll {
     Remove-Module -Name $script:moduleName -Force
 }
 
-Describe 'Get-DscVersion' -Tag Private {
-    Context 'Get the version of the installed DSC' {
+Describe 'Get-DscVersion' -Tag Private, Unit {
+    BeforeEach {
+        InModuleScope -ScriptBlock { $script:availableDscVersions = $null }
+    }
+
+    AfterAll {
+        InModuleScope -ScriptBlock { $script:availableDscVersions = $null }
+    }
+
+    Context 'When GitHub returns the versions' {
         BeforeAll {
-            Mock -CommandName 'Get-DscVersion' -MockWith { '3.0.0' }
+            Mock -CommandName 'Get-GithubReleaseVersion' -MockWith { '3.1.0', '3.0.0' }
         }
 
-        It 'Should return the path of dsc' {
+        It 'Should return the versions of the DSC repository' {
             InModuleScope -ScriptBlock {
-                $result = Get-DscVersion
-                $result | Should -Be '3.0.0'
+                Get-DscVersion -UseGitHub | Should -Be @('3.1.0', '3.0.0')
             }
+
+            Should -Invoke -CommandName 'Get-GithubReleaseVersion' -Times 1 -Exactly -ParameterFilter {
+                $Organization -eq 'PowerShell' -and $Repository -eq 'DSC' -and $null -eq $Token
+            }
+        }
+
+        It 'Should look up the versions only once' {
+            InModuleScope -ScriptBlock {
+                $null = Get-DscVersion -UseGitHub
+                Get-DscVersion -UseGitHub | Should -Be @('3.1.0', '3.0.0')
+            }
+
+            Should -Invoke -CommandName 'Get-GithubReleaseVersion' -Times 1 -Exactly
+        }
+
+        It 'Should pass the token along' {
+            InModuleScope -ScriptBlock {
+                $token = ConvertTo-SecureString -String 'test' -AsPlainText -Force
+                $null = Get-DscVersion -UseGitHub -Token $token
+            }
+
+            Should -Invoke -CommandName 'Get-GithubReleaseVersion' -Times 1 -Exactly -ParameterFilter { $null -ne $Token }
+        }
+
+        It 'Should not call GitHub without -UseGitHub' {
+            InModuleScope -ScriptBlock {
+                Get-DscVersion | Should -BeNullOrEmpty
+            }
+
+            Should -Invoke -CommandName 'Get-GithubReleaseVersion' -Times 0 -Exactly
+        }
+    }
+
+    Context 'When the lookup fails' {
+        BeforeAll {
+            Mock -CommandName 'Get-GithubReleaseVersion' -MockWith { throw 'rate limit' }
+        }
+
+        It 'Should return nothing and try again on the next call' {
+            InModuleScope -ScriptBlock {
+                Get-DscVersion -UseGitHub | Should -BeNullOrEmpty
+                Get-DscVersion -UseGitHub | Should -BeNullOrEmpty
+            }
+
+            Should -Invoke -CommandName 'Get-GithubReleaseVersion' -Times 2 -Exactly
         }
     }
 }

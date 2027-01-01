@@ -22,15 +22,40 @@ AfterAll {
 }
 
 Describe 'Get-CurrentDscExeVersion' -Tag Private, Unit {
-    Context 'Check if DSC version is retrieved' {
+    Context 'When DSC is installed' {
         BeforeAll {
-            Mock -CommandName 'Get-CurrentDscExeVersion' -MockWith { return '3.0.0' }
+            Mock -CommandName 'Test-DscExe' -MockWith { $true }
         }
 
-        It 'Should return a valid version string' {
+        It 'Should return only the version from the output of dsc' {
             InModuleScope -ScriptBlock {
-                $result = Get-CurrentDscExeVersion
-                $result | Should -Match '3.*.*'
+                # Stands in for the executable, which doesn't have to be installed
+                function dsc
+                {
+                    if ("$args" -eq '--version')
+                    {
+                        'dsc 3.1.0-preview.1'
+                    }
+                }
+
+                Get-CurrentDscExeVersion | Should -Be '3.1.0-preview.1'
+            }
+        }
+    }
+
+    Context 'When DSC is not installed' {
+        BeforeAll {
+            Mock -CommandName 'Test-DscExe' -MockWith { $false }
+        }
+
+        It 'Should return null without running dsc' {
+            InModuleScope -ScriptBlock {
+                function dsc
+                {
+                    throw 'dsc should not run'
+                }
+
+                Get-CurrentDscExeVersion | Should -BeNullOrEmpty
             }
         }
     }
