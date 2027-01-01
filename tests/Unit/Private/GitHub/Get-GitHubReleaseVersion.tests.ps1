@@ -29,5 +29,32 @@ Describe 'Get-GitHubReleaseVersion' -Tag Private, Unit {
                 $result | Should -Not -BeNullOrEmpty
             }
         }
+
+        It 'Should return the versions of every page' {
+            InModuleScope -ScriptBlock {
+                Mock -CommandName Invoke-RestMethod -MockWith {
+                    Write-Output -NoEnumerate @([PSCustomObject]@{ tag_name = 'v3.1.0' }, [PSCustomObject]@{ tag_name = 'v3.0.1' })
+                    Write-Output -NoEnumerate @([PSCustomObject]@{ tag_name = 'v3.0.0' })
+                }
+
+                $result = Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC'
+
+                $result | Should -Be @('3.1.0', '3.0.1', '3.0.0')
+                Should -Invoke -CommandName Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+                    $FollowRelLink -and $Uri -like '*/releases?per_page=100'
+                }
+            }
+        }
+
+        It 'Should return one version with -Latest' {
+            InModuleScope -ScriptBlock {
+                Mock -CommandName Invoke-RestMethod -MockWith { [PSCustomObject]@{ tag_name = 'v3.1.0' } }
+
+                Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC' -Latest | Should -Be '3.1.0'
+                Should -Invoke -CommandName Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+                    $Uri -like '*/releases/latest'
+                }
+            }
+        }
     }
 }

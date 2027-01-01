@@ -43,9 +43,15 @@ function Get-GithubReleaseVersion
     {
         $Url = '{0}/latest' -f $Url
     }
+    else
+    {
+        # The API returns 30 releases per page by default
+        $Url = '{0}?per_page=100' -f $Url
+    }
     try
     {
-        $Versions = Invoke-RestMethod -Uri $Url -ErrorAction 'Stop'
+        # Each page is returned as one array, unroll them to a single list of releases
+        $Versions = Invoke-RestMethod -Uri $Url -FollowRelLink -ErrorAction 'Stop' | ForEach-Object -Process { $_ }
         # TODO: when versions become version, change to system.version
         return ($versions.tag_name | Foreach-Object -Process { $_.TrimStart("v") -as [System.String] })
     }
