@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Install-DscExe` installs the ARM64 release of DSC on ARM64 machines
+
 ### Fixed
 
 - Assert if DSC versions are available from GitHub

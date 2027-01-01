@@ -31,6 +31,7 @@ This cmdlet has the following aliases,
 ## DESCRIPTION
 
 The function Install-DscExe installs Desired State Configuration version 3 executable.
+It downloads the x64 or ARM64 release that matches the operating system.
 
 ## EXAMPLES
 
