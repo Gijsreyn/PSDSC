@@ -10,6 +10,9 @@ function Get-DscVersion
     .PARAMETER UseGitHub
         Switch to search for using GitHub.
 
+    .PARAMETER Token
+        The GitHub token to use for authentication. Without it, the request is anonymous.
+
     .EXAMPLE
         PS C:\> Get-DscVersion -UseGitHub
 
@@ -22,16 +25,32 @@ function Get-DscVersion
     (
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
-        $UseGitHub
+        $UseGitHub,
+
+        [Parameter()]
+        [System.Security.SecureString]
+        $Token
     )
 
     if ($UseGitHub.IsPresent)
     {
-        if ($null -eq $script:availableDscVersions)
+        # An empty list is a failed lookup, for example because of the rate limit. Try again.
+        if (-not $script:availableDscVersions)
         {
+            $parameters = @{
+                Organization = 'PowerShell'
+                Repository   = 'DSC'
+                ErrorAction  = 'Stop'
+            }
+
+            if ($Token)
+            {
+                $parameters.Token = $Token
+            }
+
             try
             {
-                $script:availableDscVersions = Get-GithubReleaseVersion -Organization 'PowerShell' -Repository 'DSC' -ErrorAction Stop
+                $script:availableDscVersions = Get-GithubReleaseVersion @parameters
             }
             catch
             {

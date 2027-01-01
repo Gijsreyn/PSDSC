@@ -30,18 +30,37 @@ Describe 'Get-GitHubReleaseVersion' -Tag Private, Unit {
             }
         }
 
-        It 'Should return the versions of every page' {
+        It 'Should return the versions of every page and authenticate each request' {
             InModuleScope -ScriptBlock {
-                Mock -CommandName Invoke-RestMethod -MockWith {
-                    Write-Output -NoEnumerate @([PSCustomObject]@{ tag_name = 'v3.1.0' }, [PSCustomObject]@{ tag_name = 'v3.0.1' })
+                Mock -CommandName Invoke-RestMethod -ParameterFilter { $Uri -like '*page=1' } -MockWith {
+                    Write-Output -NoEnumerate @(1..100 | ForEach-Object -Process { [PSCustomObject]@{ tag_name = "v3.1.$_" } })
+                }
+                Mock -CommandName Invoke-RestMethod -ParameterFilter { $Uri -like '*page=2' } -MockWith {
                     Write-Output -NoEnumerate @([PSCustomObject]@{ tag_name = 'v3.0.0' })
                 }
 
-                $result = Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC'
+                $token = ConvertTo-SecureString -String 'test' -AsPlainText -Force
+                $result = Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC' -Token $token
 
-                $result | Should -Be @('3.1.0', '3.0.1', '3.0.0')
+                $result | Should -HaveCount 101
+                $result[-1] | Should -Be '3.0.0'
+                Should -Invoke -CommandName Invoke-RestMethod -Times 2 -Exactly -ParameterFilter {
+                    $Headers.Authorization -eq 'Bearer test'
+                }
+            }
+        }
+
+        It 'Should authenticate only when a token is given' {
+            InModuleScope -ScriptBlock {
+                Mock -CommandName Invoke-RestMethod -MockWith { [PSCustomObject]@{ tag_name = 'v3.1.0' } }
+                $token = ConvertTo-SecureString -String 'test' -AsPlainText -Force
+
+                $null = Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC'
+                Should -Invoke -CommandName Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $null -eq $Headers }
+
+                $null = Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC' -Token $token
                 Should -Invoke -CommandName Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
-                    $FollowRelLink -and $Uri -like '*/releases?per_page=100'
+                    $Headers.Authorization -eq 'Bearer test'
                 }
             }
         }

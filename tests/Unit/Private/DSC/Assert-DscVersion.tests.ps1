@@ -38,5 +38,24 @@ Describe 'Assert-DscVersion' -Tag Private {
                 { Assert-DscVersion -Version '0.0.1' } | Should -Throw
             }
         }
+
+        It 'Should retry a failed lookup and use the token' {
+            InModuleScope -ScriptBlock {
+                $script:availableDscVersions = $null
+                Mock -CommandName Get-GithubReleaseVersion -MockWith { throw 'rate limit' } -ParameterFilter { $null -eq $Token }
+                Mock -CommandName Get-GithubReleaseVersion -MockWith { '3.0.0' } -ParameterFilter { $null -ne $Token }
+                $token = ConvertTo-SecureString -String 'test' -AsPlainText -Force
+
+                try
+                {
+                    { Assert-DscVersion -Version '3.0.0' } | Should -Throw 'Could not retrieve*'
+                    { Assert-DscVersion -Version '3.0.0' -Token $token } | Should -Not -Throw
+                }
+                finally
+                {
+                    $script:availableDscVersions = $null
+                }
+            }
+        }
     }
 }

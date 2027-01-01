@@ -6,11 +6,14 @@ function Assert-DscVersion
 
     .DESCRIPTION
         The function `Assert-DscVersion` checks if the required DSC version is available on GitHub.
-        It uses the `VersionCompleter` class to retrieve all available versions and compares them
+        It uses the function `Get-DscVersion` to retrieve all available versions and compares them
         against the specified required version. If the required version is not found, it throws an error.
 
     .PARAMETER Version
         The version of DSC that is required. This should be a string representing the version number.
+
+    .PARAMETER Token
+        The GitHub token to use for authentication. Without it, the request is anonymous.
 
     .EXAMPLE
         This example checks if the required DSC version '1.0.0' is available:
@@ -24,14 +27,26 @@ function Assert-DscVersion
     [CmdletBinding()]
     param (
         [Parameter(Mandatory = $true)]
-        [string]$Version
+        [string]$Version,
+
+        [Parameter()]
+        [System.Security.SecureString]
+        $Token
     )
 
-    # Use the VersionCompleter to get all available versions
-    $completer = [VersionCompleter]::new()
-    $allVersions = $completer.CompleteArgument($null, $null, $null, $null, @{})
+    $parameters = @{ UseGitHub = $true }
 
-    $versionText = $allVersions | Select-Object -ExpandProperty CompletionText
+    if ($Token)
+    {
+        $parameters.Token = $Token
+    }
+
+    $versionText = Get-DscVersion @parameters
+
+    if (-not $versionText)
+    {
+        throw "Could not retrieve the available DSC versions from GitHub. Check the connection, the token and the GitHub API rate limit."
+    }
 
     if ($versionText -notcontains $Version)
     {

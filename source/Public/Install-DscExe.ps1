@@ -74,7 +74,14 @@ function Install-DscExe
 
     if ($PSBoundParameters.ContainsKey('Version'))
     {
-        Assert-DscVersion -Version $Version
+        $assertParameters = @{ Version = $Version }
+
+        if ($PSBoundParameters.ContainsKey('Token'))
+        {
+            $assertParameters.Token = $Token
+        }
+
+        Assert-DscVersion @assertParameters
 
         $releaseUrl = ('{0}/tags/v{1}' -f $base, $Version)
 

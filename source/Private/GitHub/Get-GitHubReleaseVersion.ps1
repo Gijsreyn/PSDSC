@@ -16,6 +16,9 @@ function Get-GithubReleaseVersion
     .PARAMETER Latest
         Switch to grab latest version if available.
 
+    .PARAMETER Token
+        The GitHub token to use for authentication. Without it, the request is anonymous.
+
     .EXAMPLE
         PS C:\> GetGitHubReleaseVersion -Organization PowerShell -Repository DSC
 
@@ -36,22 +39,42 @@ function Get-GithubReleaseVersion
         $Repository,
 
         [System.Management.Automation.SwitchParameter]
-        $Latest
+        $Latest,
+
+        [Parameter()]
+        [System.Security.SecureString]
+        $Token
     )
     $Url = 'https://api.github.com/repos/{0}/{1}/releases' -f $Organization, $Repository
-    if ($Latest.IsPresent)
-    {
-        $Url = '{0}/latest' -f $Url
+    $parameters = @{
+        ErrorAction = 'Stop'
     }
-    else
+
+    if ($Token)
     {
-        # The API returns 30 releases per page by default
-        $Url = '{0}?per_page=100' -f $Url
+        $plainTextToken = ConvertFrom-SecureString -SecureString $Token -AsPlainText
+        $parameters.Headers = @{ Authorization = "Bearer $plainTextToken" }
     }
+
     try
     {
-        # Each page is returned as one array, unroll them to a single list of releases
-        $Versions = Invoke-RestMethod -Uri $Url -FollowRelLink -ErrorAction 'Stop' | ForEach-Object -Process { $_ }
+        if ($Latest.IsPresent)
+        {
+            $Versions = Invoke-RestMethod -Uri "$Url/latest" @parameters
+        }
+        else
+        {
+            # Request the pages one by one, FollowRelLink only authenticates the first page
+            $pageSize = 100
+            $page = 0
+            $Versions = do
+            {
+                $page++
+                $releases = @(Invoke-RestMethod -Uri "${Url}?per_page=$pageSize&page=$page" @parameters | ForEach-Object -Process { $_ })
+                $releases
+            } while ($releases.Count -eq $pageSize)
+        }
+
         # TODO: when versions become version, change to system.version
         return ($versions.tag_name | Foreach-Object -Process { $_.TrimStart("v") -as [System.String] })
     }
