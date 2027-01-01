@@ -1,3 +1,21 @@
+BeforeAll {
+    $script:moduleName = 'PSDSC'
+
+    Import-Module -Name $script:moduleName
+
+    $PSDefaultParameterValues['InModuleScope:ModuleName'] = $script:moduleName
+    $PSDefaultParameterValues['Mock:ModuleName'] = $script:moduleName
+    $PSDefaultParameterValues['Should:ModuleName'] = $script:moduleName
+}
+
+AfterAll {
+    $PSDefaultParameterValues.Remove('InModuleScope:ModuleName')
+    $PSDefaultParameterValues.Remove('Mock:ModuleName')
+    $PSDefaultParameterValues.Remove('Should:ModuleName')
+
+    Get-Module -Name $script:moduleName -All | Remove-Module -Force
+}
+
 Describe 'New-PsDscVsCodeSettingsFile' {
     BeforeAll {
         $script:filePath = Join-Path -path $TestDrive -ChildPath 'settings.json'
@@ -19,12 +37,12 @@ Describe 'New-PsDscVsCodeSettingsFile' {
     Context "Create setting file tests" {
         It "Add schema definition to a new settings file with confirm" {
             $res = New-PsDscVsCodeSettingsFile -Path $filePath -Confirm:$false
-            $res | Should -not -BeNullOrEmpty
+            $res | Should -Not -BeNullOrEmpty
         }
 
         It "Add schema definition to a new settings file without confirm" {
             $res = New-PsDscVsCodeSettingsFile -Path $filePath2
-            $res | Should -not -BeNullOrEmpty
+            $res | Should -Not -BeNullOrEmpty
         }
 
         It 'Updates an existing settings file with new schema definitions' {
@@ -32,9 +50,9 @@ Describe 'New-PsDscVsCodeSettingsFile' {
             Set-Content -Path $filePath4 -Value $initialContent
             $result = New-PsDscVsCodeSettingsFile -Path $filePath4 -Confirm:$false
             $json = $result | ConvertFrom-Json
-            $json.existingSetting | Should -not -BeNullOrEmpty
-            $json.'json.schemas' | Should -not -BeNullOrEmpty
-            $json.'yaml.schemas' | Should -not -BeNullOrEmpty
+            $json.existingSetting | Should -Not -BeNullOrEmpty
+            $json.'json.schemas' | Should -Not -BeNullOrEmpty
+            $json.'yaml.schemas' | Should -Not -BeNullOrEmpty
         }
 
         It "Should throw because it is not valid path" {

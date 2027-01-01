@@ -29,13 +29,36 @@ Describe 'Assert-DscVersion' -Tag Private {
     Context 'Assert if a version of DSC is available' {
         It 'Should asserts a correct version of DSC' {
             InModuleScope -ScriptBlock {
-                Assert-DscVersion -Version '3.0.0'
+                Mock -CommandName Get-DscVersion -MockWith { '3.1.0', '3.0.0' }
+
+                { Assert-DscVersion -Version '3.0.0' } | Should -Not -Throw
             }
         }
 
         It 'Should throw an error if the version of DSC is not available' {
             InModuleScope -ScriptBlock {
-                { Assert-DscVersion -Version '0.0.1' } | Should -Throw
+                Mock -CommandName Get-DscVersion -MockWith { '3.1.0', '3.0.0' }
+
+                { Assert-DscVersion -Version '0.0.1' } | Should -Throw "*'0.0.1' is not available*"
+            }
+        }
+
+        It 'Should retry a failed lookup and use the token' {
+            InModuleScope -ScriptBlock {
+                $script:availableDscVersions = $null
+                Mock -CommandName Get-GithubReleaseVersion -MockWith { throw 'rate limit' } -ParameterFilter { $null -eq $Token }
+                Mock -CommandName Get-GithubReleaseVersion -MockWith { '3.0.0' } -ParameterFilter { $null -ne $Token }
+                $token = ConvertTo-SecureString -String 'test' -AsPlainText -Force
+
+                try
+                {
+                    { Assert-DscVersion -Version '3.0.0' } | Should -Throw 'Could not retrieve*'
+                    { Assert-DscVersion -Version '3.0.0' -Token $token } | Should -Not -Throw
+                }
+                finally
+                {
+                    $script:availableDscVersions = $null
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ function Install-DscExe
 
     .DESCRIPTION
         The function Install-DscExe installs Desired State Configuration version 3 executable.
+        It downloads the x64 or ARM64 release that matches the operating system.
 
     .PARAMETER Force
         This switch will force DSC to be installed, even if another installation is already in place.
@@ -73,7 +74,14 @@ function Install-DscExe
 
     if ($PSBoundParameters.ContainsKey('Version'))
     {
-        Assert-DscVersion -Version $Version
+        $assertParameters = @{ Version = $Version }
+
+        if ($PSBoundParameters.ContainsKey('Token'))
+        {
+            $assertParameters.Token = $Token
+        }
+
+        Assert-DscVersion @assertParameters
 
         $releaseUrl = ('{0}/tags/v{1}' -f $base, $Version)
 
@@ -106,7 +114,7 @@ function Install-DscExe
     {
         if ($Force.IsPresent -or -not $dscInstalled)
         {
-            $fileName = 'DSC-*-x86_64-pc-windows-msvc.zip'
+            $fileName = Get-DscAssetName -Platform Windows
             # get latest asset to be downloaded
             $asset = $releases.assets | Where-Object -Property Name -Like $fileName
 
@@ -171,12 +179,13 @@ function Install-DscExe
 
         if ($UseVersion)
         {
-            $filePath = [System.IO.Path]::Combine($tmpdir, "DSC-$Version-x86_64-linux.tar.gz")
-            $uri = "https://github.com/PowerShell/DSC/releases/download/v$Version/DSC-$Version-x86_64-linux.tar.gz"
+            $fileName = Get-DscAssetName -Platform Linux -Version $Version
+            $filePath = [System.IO.Path]::Combine($tmpdir, $fileName)
+            $uri = "https://github.com/PowerShell/DSC/releases/download/v$Version/$fileName"
         }
         else
         {
-            $fileName = 'DSC-*-x86_64-linux.tar.gz'
+            $fileName = Get-DscAssetName -Platform Linux
             $asset = $releases.assets | Where-Object -Property Name -Like $fileName
             $filePath = [System.IO.Path]::Combine($tmpdir, $asset.name)
             $uri = $asset.browser_download_url
@@ -205,12 +214,13 @@ function Install-DscExe
 
         if ($UseVersion)
         {
-            $filePath = [System.IO.Path]::Combine($tmpDir, "DSC-$Version-x86_64-apple-darwin.tar.gz")
-            $uri = "https://github.com/PowerShell/DSC/releases/download/v$Version/DSC-$Version-x86_64-apple-darwin.tar.gz"
+            $fileName = Get-DscAssetName -Platform MacOS -Version $Version
+            $filePath = [System.IO.Path]::Combine($tmpDir, $fileName)
+            $uri = "https://github.com/PowerShell/DSC/releases/download/v$Version/$fileName"
         }
         else
         {
-            $fileName = 'DSC-*-x86_64-apple-darwin.tar.gz'
+            $fileName = Get-DscAssetName -Platform MacOS
             $asset = $releases.assets | Where-Object -Property Name -Like $fileName
             $filePath = [System.IO.Path]::Combine($tmpDir, $asset.name)
             $uri = $asset.browser_download_url
