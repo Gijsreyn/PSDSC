@@ -25,8 +25,10 @@ Describe 'Get-GitHubReleaseVersion' -Tag Private, Unit {
     Context 'Check if GitHub release version is retrieved' {
         It 'Should return a valid version string' {
             InModuleScope -ScriptBlock {
+                Mock -CommandName Invoke-RestMethod -MockWith { [PSCustomObject]@{ tag_name = 'v3.1.0-preview.1' } }
+
                 $result = Get-GitHubReleaseVersion -Organization 'PowerShell' -Repository 'DSC'
-                $result | Should -Not -BeNullOrEmpty
+                $result | Should -Be '3.1.0-preview.1'
             }
         }
 

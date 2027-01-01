@@ -44,10 +44,10 @@ Describe 'Remove-PsDscResource' -Tag 'Public' {
             $result = Remove-PsDscResource -Resource 'test/Resource' -Inputs @{test = 'abc' } -Confirm:$false
             $result | Should -Not -BeNullOrEmpty
 
-            Assert-MockCalled -CommandName 'Resolve-DscInput' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Confirm-DscResourceInput' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Get-ProcessObject' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Get-ProcessResult' -Exactly -Times 1
+            Should -Invoke -CommandName 'Resolve-DscInput' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Confirm-DscResourceInput' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Get-ProcessObject' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Get-ProcessResult' -Times 1 -Exactly
         }
     }
 }

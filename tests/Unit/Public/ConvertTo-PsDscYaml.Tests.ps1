@@ -1,3 +1,21 @@
+BeforeAll {
+    $script:moduleName = 'PSDSC'
+
+    Import-Module -Name $script:moduleName
+
+    $PSDefaultParameterValues['InModuleScope:ModuleName'] = $script:moduleName
+    $PSDefaultParameterValues['Mock:ModuleName'] = $script:moduleName
+    $PSDefaultParameterValues['Should:ModuleName'] = $script:moduleName
+}
+
+AfterAll {
+    $PSDefaultParameterValues.Remove('InModuleScope:ModuleName')
+    $PSDefaultParameterValues.Remove('Mock:ModuleName')
+    $PSDefaultParameterValues.Remove('Should:ModuleName')
+
+    Get-Module -Name $script:moduleName -All | Remove-Module -Force
+}
+
 Describe 'ConvertTo-PsDscYaml' {
     Context 'Converts PowerShell script to DSC v3 YAML' {
         BeforeAll {

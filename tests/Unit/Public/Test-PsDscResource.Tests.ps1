@@ -16,14 +16,14 @@ AfterAll {
     Get-Module -Name $script:moduleName -All | Remove-Module -Force
 }
 
-Describe 'Set-PsDscResource' -Tag 'Public' {
+Describe 'Test-PsDscResource' -Tag 'Public' {
     Context 'When resource and input is valid' {
         BeforeAll {
             Mock -CommandName 'Resolve-DscInput' -MockWith {
                 return ((@{test = 'abc' } | ConvertTo-Json -Compress | ConvertTo-Json) -replace "\\\\", "\" | Out-String)
             }
             Mock -CommandName 'Confirm-DscResourceInput' -MockWith {
-                return 'resource set --resource test/Resource --input {\"test\":\"abc\"}'
+                return 'resource test --resource test/Resource --input {\"test\":\"abc\"}'
             }
             Mock -CommandName 'Get-ProcessObject' -MockWith {
                 return ([System.Diagnostics.Process]::new())
@@ -31,7 +31,7 @@ Describe 'Set-PsDscResource' -Tag 'Public' {
             Mock -CommandName 'Get-ProcessResult' -MockWith {
                 return [PSCustomObject]@{
                     Executable = 'dsc.exe'
-                    Arguments  = 'resource set --resource test/Resource --input {\"test\":\"abc\"}'
+                    Arguments  = 'resource test --resource test/Resource --input {\"test\":\"abc\"}'
                     ExitCode   = 0
                     Output     = '{{"actualState":{"test":"abc"}}}'
                     Error      = $null
@@ -40,14 +40,14 @@ Describe 'Set-PsDscResource' -Tag 'Public' {
 
         }
 
-        It 'Sets the specified PsDsc resource' {
-            $result = Set-PsDscResource -Resource 'test/Resource' -Inputs @{test = 'abc' } -Confirm:$false
+        It 'Tests the specified PsDsc resource' {
+            $result = Test-PsDscResource -Resource 'test/Resource' -Inputs @{test = 'abc' }
             $result | Should -Not -BeNullOrEmpty
 
-            Assert-MockCalled -CommandName 'Resolve-DscInput' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Confirm-DscResourceInput' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Get-ProcessObject' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Get-ProcessResult' -Exactly -Times 1
+            Should -Invoke -CommandName 'Resolve-DscInput' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Confirm-DscResourceInput' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Get-ProcessObject' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Get-ProcessResult' -Times 1 -Exactly
         }
     }
 }

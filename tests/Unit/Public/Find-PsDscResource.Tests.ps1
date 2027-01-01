@@ -19,10 +19,8 @@ AfterAll {
 Describe 'Find-PsDscResource' -Tag 'Public' {
     Context "When resource and input is valid" {
         BeforeAll {
-            Mock Get-ProcessObject {
-                Mock -CommandName 'Get-ProcessObject' -MockWith {
-                    return ([System.Diagnostics.Process]::new())
-                }
+            Mock -CommandName 'Get-ProcessObject' -MockWith {
+                return ([System.Diagnostics.Process]::new())
             }
 
             Mock -CommandName Get-ProcessResult -MockWith {
@@ -40,8 +38,8 @@ Describe 'Find-PsDscResource' -Tag 'Public' {
             $result = Find-PsDscResource
             $result | Should -Not -BeNullOrEmpty
 
-            Assert-MockCalled -CommandName 'Get-ProcessObject' -Exactly -Times 1
-            Assert-MockCalled -CommandName 'Get-ProcessResult' -Exactly -Times 1
+            Should -Invoke -CommandName 'Get-ProcessObject' -Times 1 -Exactly
+            Should -Invoke -CommandName 'Get-ProcessResult' -Times 1 -Exactly
         }
 
         It 'Should call Get-ProcessObject with correct arguments when AdapterName is provided' {
@@ -50,7 +48,7 @@ Describe 'Find-PsDscResource' -Tag 'Public' {
 
             Find-PsDscResource -AdapterName $adapterName
 
-            Assert-MockCalled Get-ProcessObject -Exactly -Scope It -ParameterFilter {
+            Should -Invoke -CommandName 'Get-ProcessObject' -Times 1 -Exactly -ParameterFilter {
                 $Argument -eq $expectedArgument
             }
         }
@@ -61,7 +59,7 @@ Describe 'Find-PsDscResource' -Tag 'Public' {
 
             Find-PsDscResource -Description $description
 
-            Assert-MockCalled Get-ProcessObject -Exactly -Scope It -ParameterFilter {
+            Should -Invoke -CommandName 'Get-ProcessObject' -Times 1 -Exactly -ParameterFilter {
                 $Argument -eq $expectedArgument
             }
         }
@@ -72,7 +70,7 @@ Describe 'Find-PsDscResource' -Tag 'Public' {
 
             Find-PsDscResource -Tag $tag
 
-            Assert-MockCalled Get-ProcessObject -Exactly -Scope It -ParameterFilter {
+            Should -Invoke -CommandName 'Get-ProcessObject' -Times 1 -Exactly -ParameterFilter {
                 $Argument -eq $expectedArgument
             }
         }
